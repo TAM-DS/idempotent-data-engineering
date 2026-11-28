@@ -1,43 +1,21 @@
-# 2026 Data Engineering Job Market Intelligence
-### What The Market Is Actually Hiring For — And What It Pays
+# Job Market Analysis in SQL
 
-> *"Most job market analyses give you a snapshot. This one gives you the truth."*
+**Historical skills demand · Salary coverage · Transparent ranking logic**
 
----
+These analyses use the job-posting warehouse in this repository. The documented snapshot covers **2023 Q1 through 2025 Q2**. Earlier “2026” labels in the exploratory notes describe the write-up, not a verified 2026 data feed.
 
-## 🦆 Try It Yourself — Zero Setup Required
+[Warehouse design and run instructions](../README.md) · [Recorded analysis images](../Images/github_1_1_Project1_EDA.png)
 
-```sql
-ATTACH 'md:_share/dw_marts/05413662-8da3-4400-a371-4f2258399608';
-```
+## How to read the evidence
 
-Grab a free [MotherDuck](https://motherduck.com) account, run this single line, and you have instant access to **1.6 million real job postings** across 20 countries. No downloads. No configuration. No excuses.
+The tables below preserve results recorded in the original project documentation; they were not regenerated during this presentation update. Public source CSVs may change. Geography, job mix and salary-reporting coverage affect interpretation.
 
----
+The `.sql` files in this folder are exploratory exports containing queries, comments and pasted output; some contain syntax artifacts. Use the clean query blocks below in a connection with the warehouse tables available rather than executing those exports as batch scripts.
 
-## The Dataset
+## 1. Which skills appear most often?
 
-| Table | Records |
-|-------|---------|
-| Company Dimension | 215,940 companies |
-| Skills Dimension | 262 unique skills |
-| Job Postings Fact | 1,615,930 postings |
-| Skills-Job Bridge | 7,193,426 relationships |
+Count job-to-skill associations for `Data Engineer` postings. The bridge key prevents duplicate `(skill_id, job_id)` pairs in the loaded warehouse; one posting can still contribute to several skills.
 
-**Roles analyzed:** Data Engineer · Senior Data Engineer · Software Engineer · Data Scientist
-
-**Coverage:** 20 countries · 2023 Q1 through 2025 Q2 · 30 months of market data
-
-This is not sample data. This is not a tutorial dataset. This is live market intelligence built on a production-grade star schema running on DuckDB and MotherDuck.
-
----
-
-## Finding 1 — The Most In-Demand Skills for Data Engineers in 2026
-
-### The Question
-What skills are appearing most frequently in Data Engineering job postings right now — and what does that tell us about where the market is actually heading?
-
-### The Approach
 ```sql
 SELECT
     sd.skills,
@@ -50,8 +28,6 @@ GROUP BY sd.skills
 ORDER BY demand_count DESC
 LIMIT 10;
 ```
-
-### The Results
 
 | Skill | Demand Count |
 |-------|-------------|
@@ -66,27 +42,14 @@ LIMIT 10;
 | Scala | 57,079 |
 | Kafka | 56,410 |
 
-### What The Data Is Telling Us
+SQL and Python have the largest recorded counts in this result. This does not establish that both occur together in nearly every posting, nor does a snapshot alone establish a hiring trend.
 
-SQL dominates with 233,132 job postings, confirming that foundational query skills remain non-negotiable regardless of how sophisticated the stack becomes. Python follows closely at 224,102 — together these two skills appear in nearly every data engineering role globally.
+Source notes: [Demand analysis](01_Top_demanded_skils.sql).
 
-Cloud platforms own the middle tier. AWS leads at 130,205 postings, with Azure nearly matching at 128,822. Multi-cloud fluency is now a baseline expectation, not a differentiator.
+## 2. How do reported salaries differ by skill?
 
-Apache Spark rounds out the top 5 at 106,904 postings, confirming that large-scale distributed processing remains central to the role.
+The median uses non-null `salary_year_avg` values. In this query, `demand_count` includes postings without salary data, so the `> 200` threshold is **not** a minimum of 200 salary observations.
 
-The bottom five reveal where the market is heading — Java, Databricks, Snowflake, Scala, and Kafka signal that real-time streaming and cloud-native platforms are rapidly becoming standard requirements.
-
----
-
-## Finding 2 — The Highest Paying Skills for Data Engineers in 2026
-
-### The Question
-Which skills command the highest compensation — and which ones offer the best return on investment when you factor in both salary AND availability of work?
-
-### Why Median, Not Average
-A single $500K outlier can make a dying skill look lucrative. Average salary is a lie. **Median tells the truth.**
-
-### The Approach
 ```sql
 SELECT
     sd.skills,
@@ -102,7 +65,7 @@ ORDER BY median_salary DESC
 LIMIT 25;
 ```
 
-### The Results (Top 10)
+### Selected recorded results
 
 | Skill | Median Salary | Demand Count |
 |-------|--------------|-------------|
@@ -117,42 +80,16 @@ LIMIT 25;
 | Airflow | $145,000 | 54,096 |
 | Terraform | $145,000 | 21,683 |
 
-### What The Data Is Telling Us
+These are selected examples, not the complete ordered top ten. The query does not control for country, seniority or employer, or verify currency normalization. Salary association is not evidence that learning a skill causes a pay increase.
 
-MongoDB leads decisively at $201,000 median — nearly $32K above the next highest skill. Document database expertise at scale commands a significant premium in 2026.
+Source notes: [Salary analysis](02_top_paying_skills.sql).
 
-Rust at $169,688 is a clear signal: systems-level programming is becoming increasingly valuable as data infrastructure moves closer to the metal for performance-critical workloads.
+## 3. How can salary and demand be ranked together?
 
-The $150K–$157K cluster reveals something important — infrastructure and backend skills (Puppet, Groovy, Golang) are commanding equal or higher salaries than pure data skills. The market is paying for engineers who understand the full stack.
+This query filters to salary-reported postings before counting. Its demand denominator therefore differs from the first two queries.
 
-**The sweet spot — high salary AND high demand:**
+The score is `median_salary × LN(salary_reported_postings) / 1,000,000`. The logarithm reduces the influence of large counts; the formula remains a chosen heuristic rather than an objectively optimal career recommendation.
 
-| Skill | Median Salary | Demand |
-|-------|--------------|--------|
-| Kafka | $147,500 | 56,410 postings |
-| Kubernetes | $145,500 | 29,803 postings |
-| Airflow | $145,000 | 54,096 postings |
-| Terraform | $145,000 | 21,683 postings |
-
-These four are not optional for serious data engineers in 2026. Strong compensation AND near-guaranteed employability.
-
-**The highest ROI skill combination for 2026:**
-`MongoDB + Kafka + Kubernetes + Airflow + PyTorch`
-High salary. High demand. High job security.
-
----
-
-## Finding 3 — The Most Optimal Skills: Balancing Salary AND Demand
-
-### The Question
-Most skill analyses make a critical error — they optimize for salary OR demand. This query does something different.
-
-### The Methodology
-By applying a **logarithmic scale (LN)** to demand count, we prevent runaway volume from distorting the ranking. A skill with 100,000 postings shouldn't automatically crush one with 10,000. The log scale finds TRUE balance between compensation and marketability.
-
-The result: an **optimal_score** that identifies the skills worth investing in RIGHT NOW.
-
-### The Approach
 ```sql
 SELECT
     sd.skills,
@@ -171,8 +108,6 @@ ORDER BY optimal_score DESC
 LIMIT 25;
 ```
 
-### The Power Five — Highest Optimal Scores
-
 | Skill | Median Salary | Demand | Optimal Score |
 |-------|--------------|--------|--------------|
 | Python | $133,000 | 7,004 | 1.18 |
@@ -181,77 +116,14 @@ LIMIT 25;
 | SQL | $126,010 | 7,155 | 1.12 |
 | Kafka | $147,500 | 1,991 | 1.12 |
 
-Master all five and you are essentially recession-proof in this field.
+Python, Spark, AWS, SQL and Kafka lead this recorded scoring result. The ranking is sensitive to salary coverage and the formula; it does not establish job security, hiring probability or present-day compensation.
 
-### The Infrastructure Premium
+Source notes: [Scoring analysis](03_optimal_skills.sql).
 
-Kubernetes ($145,500), Terraform ($145,000), and Docker ($139,000) cluster together with strong optimal scores. These aren't data skills — they're infrastructure skills. Their presence in the top 25 confirms what the market already knows:
+## Engineering takeaway
 
-**The line between data engineer and infrastructure engineer is disappearing.**
+The useful result is a reusable analytical surface with explicit joins, population filters, aggregation rules and interpretable measures. A reviewer can inspect how each answer was produced and where its interpretation stops.
 
-### The Strategic Takeaway
+For DuckDB setup, the published MotherDuck share, schema grain and pipeline limits, see the [main README](../README.md).
 
-The optimal stack for 2026 is not a data stack OR an infrastructure stack. It's both.
-
-```
-Python + SQL + Spark + AWS + Kafka + Airflow + Kubernetes + Terraform + Docker
-```
-
-High demand. Strong salary. Maximum optionality.
-
-That stack doesn't just get you hired. **It gets you hired at the number you asked for.**
-
----
-
-## Architecture
-
-Built on a production-grade star schema using DuckDB and MotherDuck.
-
-**Fact Table:** `job_postings_fact` — 1.6M rows, the core of all analysis
-
-**Dimension Tables:**
-- `company_dim` — 215,940 companies across 20 countries
-- `skills_dim` — 262 unique skills with type classification
-- `skills_job_dim` — 7.2M skill-to-job relationships
-
-**Why DuckDB + MotherDuck:**
-Runs on any machine. No cluster required. No infrastructure overhead. Just connect and query.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Query Engine | DuckDB |
-| Cloud Warehouse | MotherDuck |
-| Language | SQL (Advanced) |
-| Schema Design | Star Schema |
-| Statistical Method | Median Salary + Logarithmic Demand Scaling |
-
----
-
-## Project Structure
-
-```
-SQL_Data_Engineering_Projects/
-├── 1_EDA/
-│   ├── 01_create_schema.sql        # Star schema DDL
-│   ├── 02_load_data.sql            # Data pipeline
-│   ├── 03_finding_1_demand.sql     # Top demanded skills
-│   ├── 04_finding_2_salary.sql     # Highest paying skills
-│   └── 05_finding_3_optimal.sql   # Optimal skill scoring
-└── README.md
-```
-
----
-
-## Want To Go Deeper?
-
-→ **[Deep Dive Architecture Repo](#)** — Star schema design, pipeline architecture, hand-drawn data models, and the full engineering story behind these numbers.
-
----
-
-*Built by Tracy Manning | [Apex ML Engineering](https://github.com/TAM-DS) | Principal Architect*
-
-*"I don't report what the market is doing. I build the infrastructure to prove it."*
+Built by **Tracy Anne Griffin Manning** · [Portfolio](https://tam-ds.github.io/)

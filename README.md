@@ -1,439 +1,138 @@
-## 🦆 Architecture isn't what you build. It's what you never have to rebuild
+# Idempotent Data Engineering with SQL and DuckDB
 
-Enterprise-Grade SQL Pipeline Infrastructure for Reproducible Data Systems
-> A fully idempotent, end-to-end data engineering system designed to demonstrate production-style pipeline design, deterministic SQL transformations, and reproducible data infrastructure that ingests, validates, models, and publishes over **9 million records** through a deterministic **one-command execution** pipeline.
+**Dimensional modeling · SQL transformations · Analytical marts · MERGE-based snapshot updates**
 
-<p align="center">
-  <img src="https://img.shields.io/badge/DuckDB-0.10+-FFF000?style=for-the-badge&logo=duckdb&logoColor=black" />
-  <img src="https://img.shields.io/badge/MotherDuck-Cloud_Ready-00B4D8?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Rows_Processed-9%2C025%2C356-brightgreen?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Deploy-1_Command-orange?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Schema-Star-blueviolet?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/License-MIT-lightgrey?style=for-the-badge" />
-</p>
+A SQL-only warehouse and analytics project that turns job-posting CSVs into queryable data products for skills demand, salary analysis and role prioritization. DuckDB runs the transformations locally; a published MotherDuck share offers an additional route to explore the recorded dataset.
 
-<p align="center">
-  <img src="Images/project%20Scope.jpg" alt="Full Pipeline Architecture" width="85%"/>
-</p>
+The engineering story is in the SQL: define the grain, enforce relationships, organize dependent transformations, and distinguish a full rebuild from a targeted snapshot update.
 
----
-### Executive Summary
-This platform demonstrates how enterprise-grade data engineering systems can be architected for deterministic execution, reproducible analytics, and AI-ready data foundations. By combining idempotent pipeline orchestration with layered data modeling and automated validation, the platform delivers a repeatable foundation for analytics, machine learning, and decision intelligence systems.
+[Inspect the build sequence](2_Pipeline_ETL/build_dw_marts.sql) · [Explore the analysis](1_EDA/README.md) · [View recorded screenshots](Images/Project_2_screenshots)
 
-> Although this repository focuses on data engineering, its primary purpose is to provide the deterministic data foundation upon which AI models, agentic systems, and enterprise decision intelligence platforms depend.
+## Start with the business question
 
----
-### Core Capability
+An analyst needs to compare skills, compensation and demand without rebuilding joins for every question. This project separates a reusable warehouse from three purpose-built marts, giving consumers a flat job view, monthly skills measures and a prioritized role snapshot.
 
-#### One-Line System Execution
+**Recorded dataset:** 1,615,930 job postings and 7,193,426 job-to-skill relationships, plus company and skill dimensions. These are historical observations, not a live feed or a current salary benchmark.
 
-```bash
-duckdb dw_marts.duckdb -c ".read build_dw_marts.sql"
-```
-This executes the full pipeline end-to-end, including:
+## Engineering evidence
 
- - Environment initialization
- - Data ingestion
- - SQL-based transformations
- - Model staging tables
- - Analytical output generation
- - Validation checks
-
-> The system is fully idempotent — repeated executions produce identical outputs without duplication, drift, or state corruption.
-> Run it once — you get the platform.
-> Run it again — you get the **same** platform, clean.
-> No manual teardown. No state management. No surprises. **This is how production pipelines should behave.**
----
-
-### Business Problem
-
-Modern data engineering systems often fail at three critical points:
-
- - Lack of reproducibility across environments
- - Manual pipeline execution dependencies
- - Non-deterministic transformation logic
- - Fragmented SQL workflows across teams
-
-As a result, downstream analytics, machine learning systems, and decision pipelines are built on unstable data foundations.
-
-> This system solves that problem by enforcing deterministic, repeatable, and version-controlled data transformation logic.
----
-
-### The Architecture
-
-```mermaid
-flowchart TB
-
-    Raw[Raw Data Sources]
-        --> Ingestion[Ingestion Layer]
-
-    Ingestion --> Staging[Staging Tables]
-
-    Staging --> Transform[SQL Transformation Layer]
-
-    Transform --> Models[Analytical Models]
-
-    Models --> Output[Reporting / Analytics Layer]
-
-    Output --> Validate[Validation & Integrity Checks]
-
-    Validate --> End[Idempotent Output State]
-```
----
-### Design Principles
-
-#### Idempotency by Design:
- - Every pipeline stage can be executed repeatedly without side effects or duplication.
-
-#### Deterministic SQL Transformations:
- - All transformations are version-controlled and environment-independent.
-
-#### Reproducible Infrastructure:
- - The system can be fully rebuilt from scratch using a single command.
-
-#### Layered Data Architecture:
- - Clear separation between ingestion, staging, transformation, and analytics layers.
-
-#### Validation-Driven Output Integrity:
- - Every execution includes built-in consistency and integrity checks.
----
-### Key Engineering Decisions
-
-**Star over snowflake** — Simpler joins, better performance for analytical workloads, easier for BI consumers who don't want to write five-table joins.
-
-**Median over average** — Outliers distort salary averages. Median tells the truth.
-
-**Logarithmic demand scaling** — Prevents high-volume skills from dominating optimal scoring. Finds the true salary × demand intersection.
-
-**Sentinel row for nulls** — `skill_id = 0` absorbs missing skill associations without data loss or FK violations.
-
-**URL-based data loading** — Source data loads from GCS directly. No local file dependencies. Runs anywhere DuckDB runs.
-
-**One-command deploy** — Not a convenience feature. A deliberate signal about how production pipelines should be built and handed off.
-
-> **Finding-neutral by design** — The warehouse carries no embedded conclusions. Every mart and analytical layer is architected to support any question, not just the ones I asked. Salary, demand, role priority, time series — the platform serves the analyst's lens, not the builder's opinion.
----
-
-### System Components
-#### Data Ingestion Layer:
- - Structured loading of raw datasets
- - Environment-agnostic ingestion logic
- - Schema normalization
-#### Staging Layer:
- - Raw-to-clean transformation boundary
- - Data type enforcement
- - Deduplication logic
-#### Transformation Layer :
- - Business logic implemented entirely in SQL
- - Modular transformation scripts
- - Reusable data models
-#### Analytical Layer:
- - Aggregated outputs for reporting
- - Metric computation and rollups
- - Downstream AI/ML readiness preparation
-#### Validation Layer:
- - Row count validation
- - Schema integrity checks
- - Pipeline consistency verification
-   
----
-
-### Why This Matters
-Enterprise AI systems are only as strong as their underlying data infrastructure.
-
-Without deterministic, reproducible data pipelines:
-
- - AI models drift
- - Metrics become inconsistent
- - Decision systems lose reliability
- - Infrastructure scaling becomes unpredictable
-
-> This system ensures that data foundations are stable, repeatable, and production-grade.
----
-
-### Strategic Positioning
-
-This repository represents the Data Engineering Foundation Layer of a broader AI architecture framework:
-
- - AI Infrastructure Intelligence Systems
- - Enterprise Agent Platforms
- - Decision Intelligence Systems
- - FinOps & Infrastructure Optimization Models
- - Governance & AI Operating Models
-
-> Every advanced AI system depends on this layer being correct, reproducible, and deterministic.
-
-### Key Insight
-
-You cannot build reliable AI systems on non-reproducible data pipelines.
-
-> This project demonstrates how data engineering becomes a foundational constraint layer for enterprise AI systems.
-
-| Table | Type | Records | Description |
-|---|---|---|---|
-| `job_postings_fact` | **Fact** | 1,615,930 | Core job posting data — the center of the star |
-| `company_dim` | **Dimension** | 215,940 | Company profiles across 20 countries |
-| `skills_dim` | **Dimension** | 262 | Unique skills with type classification |
-| `skills_job_dim` | **Bridge** | 7,193,426 | Many-to-many skill-to-job relationships |
-
-**Total: 9,025,356 rows of real market data.**
-
-----
-#  Engineering Deep Dive <img width="268" height="268" alt="image" src="https://github.com/user-attachments/assets/96d712c6-06be-4c01-99fa-ce2ec87794c6" />
-
-
-
-### The Master Build Script
-
-```bash
-duckdb dw_marts.duckdb -c ".read build_dw_marts.sql"
-```
-
-### What Idempotent Means Here
-
-Every script uses `DROP ... IF EXISTS` and `CREATE OR REPLACE` patterns.
-
-Run it once — you get the platform.
-Run it again — you get the **same** platform, clean.
-
-No manual teardown. No state management. No surprises. **This is how production pipelines should behave.**
-
-### Build Order & Why It Matters
-
-```sql
--- MASTER BUILD SCRIPT
--- duckdb dw_marts.duckdb -c ".read build_dw_marts.sql"
-
-.read 01_create_tables_dw.sql               -- Step 1: Star schema DDL with FK constraints
-.read 02_load_schema_dw.sql                 -- Step 2: Load 9M+ rows from GCS via URL
-.read 03_create_flat_mart.sql               -- Step 3: Denormalized flat mart for BI tools
-.read 04_create_skills_mart.sql             -- Step 4: Skills demand mart with time series
-.read 05_create_priority_mart.sql           -- Step 5: Priority roles snapshot mart
-.read 06_batch_updates_priority_mart.sql    -- Step 6: MERGE-based upserts
-```
-
-> Foreign key constraints enforce referential integrity throughout. Dimension tables must exist before fact tables. Fact tables before marts. **The build order reflects the dependency graph of the entire platform** — not an arbitrary sequence.
----
-
-## Pipeline Deep Dive
-
-### Step 1 — Schema Creation (`01_create_tables_dw.sql`)
-
-Full constraint enforcement from day one:
-
-- Primary keys on all dimension tables
-- Foreign keys linking fact table to dimensions
-- Composite primary keys on the bridge table
-- Data types optimized for analytical workloads
-
-**Key engineering decision:** A `skill_id = 0` sentinel row handles job postings with no associated skills — preventing FK violations without data loss.
-
-```sql
-INSERT INTO skills_dim (skill_id, skills, type)
-SELECT 0, 'Unknown', 'Unknown'
-WHERE NOT EXISTS (
-    SELECT 1 FROM skills_dim WHERE skill_id = 0
-);
-```
-
-This is the difference between a pipeline that breaks on edge cases and one that handles reality.
-
----
-
-### Step 2 — Data Loading (`02_load_schema_dw.sql`)
-
-Source data loads directly from Google Cloud Storage via URL. **No local files required.**
-
-```sql
-INSERT INTO company_dim (company_id, name)
-SELECT company_id, name
-FROM read_csv('https://storage.googleapis.com/sql_de/company_dim.csv',
-    AUTO_DETECT=TRUE);
-```
-
-Validation runs after every load:
-
-```sql
-SELECT 'Company Dim'        AS table_name, COUNT(*) AS record_count FROM company_dim
-UNION ALL
-SELECT 'Skills Dim',        COUNT(*) FROM skills_dim
-UNION ALL
-SELECT 'Job Postings Fact', COUNT(*) FROM job_postings_fact
-UNION ALL
-SELECT 'Skills Job Dim',    COUNT(*) FROM skills_job_dim;
-```
-
-Expected output — every time:
-
-```
-┌───────────────────┬──────────────┐
-│ Company Dim       │       215940 │
-│ Skills Dim        │          262 │
-│ Job Postings Fact │      1615930 │
-│ Skills Job Dim    │      7193426 │
-└───────────────────┴──────────────┘
-```
-
----
-
-### Step 3 — Flat Mart (`03_create_flat_mart.sql`)
-
-A fully denormalized surface joining all dimensions to the fact table. Downstream consumers in Excel, Power BI, and Python query this directly — **no join logic required from the consumer**.
-
-**Output:** 1,615,930 rows. Everything in one queryable surface.
-
----
-
-### Step 4 — Skills Demand Mart (`04_create_skills_mart.sql`)
-
-Purpose-built mart with its own star schema inside the `skills_mart` schema:
-
-| Table | Records | Description |
+| Capability | Implementation to inspect | Why it matters |
 |---|---|---|
-| `skills_mart.dim_skills` | 262 | All unique skills |
-| `skills_mart.dim_date_month` | 30 | Monthly buckets: 2023 Q1 → 2025 Q2 |
-| `skills_mart.fact_skill_demand_monthly` | 52,520 | Monthly skill demand by role |
+| Relational modeling | [Warehouse DDL](2_Pipeline_ETL/01_create_tables_dw.sql): fact, dimensions, bridge, primary and foreign keys | Makes entity relationships and uniqueness explicit |
+| SQL ingestion | [CSV loading](2_Pipeline_ETL/02_load_schema_dw.sql): direct HTTPS reads and typed target tables | Keeps the loading logic visible and reproducible from source |
+| Consumer-facing data product | [Flat mart](2_Pipeline_ETL/03_create_flat_mart.sql): joins with `ARRAY_AGG` / `STRUCT_PACK` | Groups skills alongside job attributes for downstream exploration |
+| Time-based metrics | [Skills mart](2_Pipeline_ETL/04_create_skills_mart.sql): month dimension and conditional aggregation | Defines skill demand by month and job role |
+| Snapshot maintenance | [Priority mart](2_Pipeline_ETL/05_create_priority_mart.sql) and [batch update](2_Pipeline_ETL/06_batch_updates_priority_mart.sql) | Shows inserts, conditional priority updates and removal of jobs absent from the source |
+| Analytical SQL | [EDA queries and interpretation](1_EDA/README.md): medians, grouped demand and logarithmic scoring | Connects query design to a business question and explains the denominator |
 
-**What makes this mart powerful:** Every skill tracked monthly across 30 months, segmented by job role, with remote work, health insurance, and degree requirement flags.
+## Data model and grain
 
-```sql
-CASE WHEN jpf.job_work_from_home = TRUE THEN 1 ELSE 0 END    AS is_remote,
-CASE WHEN jpf.job_health_insurance = TRUE THEN 1 ELSE 0 END  AS has_health_insurance,
-CASE WHEN jpf.job_no_degree_mention = TRUE THEN 1 ELSE 0 END AS no_degree_mentioned
+| Table | One row represents | Key |
+|---|---|---|
+| `company_dim` | A company | `company_id` |
+| `skills_dim` | A skill, including an inserted `Unknown` sentinel | `skill_id` |
+| `job_postings_fact` | A job posting | `job_id`; company foreign key |
+| `skills_job_dim` | A job-to-skill association | Composite `(skill_id, job_id)`; both foreign keys |
+| `skills_mart.fact_skill_demand_monthly` | A skill, month and job-title combination | Composite `(skill_id, month_start_date, job_title_short)` |
+| `priority_mart.priority_jobs_snapshot` | A job in the selected priority roles | `job_id` |
+
+Skills are many-to-many with jobs, so skill counts should not be summed and presented as unique job counts. The monthly skills fact uses an inner join to the bridge and therefore covers postings with skill associations.
+
+[![Original warehouse and pipeline design](Images/project%20Scope.jpg)](Images/project%20Scope.jpg)
+
+[Inspect the warehouse diagram](Images/Data-Warehouse%201.jpg).
+
+## Run the existing pipeline
+
+Prerequisites: a DuckDB CLI supporting `MERGE INTO` (introduced in [DuckDB 1.4.0](https://duckdb.org/2025/09/16/announcing-duckdb-140)), network access to the public CSV sources, and space for the local database. The former `0.10+` label did not cover the MERGE requirement.
+
+From a terminal:
+
+```bash
+git clone https://github.com/TAM-DS/idempotent-data-engineering.git
+cd idempotent-data-engineering/2_Pipeline_ETL
+duckdb dw_marts.duckdb -bail -c ".read build_dw_marts.sql"
 ```
 
-Boolean flags cast to integers — aggregatable without CASE logic downstream.
+Run from `2_Pipeline_ETL`: the master script resolves its `.read` paths relative to the working directory. Use a dedicated project database; the build drops and recreates its warehouse tables and mart schemas. `-bail` stops the CLI on an error but does not make the entire build one transaction.
 
----
+| Order | Script | Result |
+|---|---|---|
+| 1 | `01_create_tables_dw.sql` | Recreate constrained warehouse tables |
+| 2 | `02_load_schema_dw.sql` | Load four CSV sources and insert the skill sentinel |
+| 3 | `03_create_flat_mart.sql` | Recreate the denormalized job mart |
+| 4 | `04_create_skills_mart.sql` | Recreate skill and month dimensions and monthly demand facts |
+| 5 | `05_create_priority_mart.sql` | Initialize role priorities and the job snapshot |
+| 6 | `06_batch_updates_priority_mart.sql` | Change role priorities and merge the resulting source into the snapshot |
 
-### Step 5 — Priority Mart (`05_create_priority_mart.sql`)
+## What idempotency means here
 
-A role-priority snapshot mart tracking high-value engineering roles with configurable priority tiers:
+The full master script uses **rebuild semantics**: it recreates the base tables and marts before loading and applying the priority update. This avoids appending another copy of the same input during a successful complete rerun.
 
-```
-┌──────────────────────────┬────────────┬──────────────┐
-│ Data Engineer            │    391,957 │  Priority 1  │
-│ Data Scientist           │    331,002 │  Priority 3  │
-│ Software Engineer        │     92,271 │  Priority 3  │
-│ Senior Data Engineer     │     91,295 │  Priority 1  │
-└──────────────────────────┴────────────┴──────────────┘
-```
+The boundary matters:
 
----
+- **Stable input is required.** The public CSV URLs are not pinned by content hash. Changed source files can change the result.
+- **The full build is not byte-identical.** `updated_at` is assigned from `CURRENT_TIMESTAMP`, and nested skills are aggregated without an explicit ordering clause.
+- **Individual stages are not independently replay-safe.** Re-running the load alone can violate primary keys. Re-running step 6 alone attempts to insert the same Data Scientist role again and can fail before MERGE.
+- **The snapshot is not a complete change-data-capture implementation.** Existing matched jobs update only their priority and timestamp when the priority differs; other changed job attributes are not refreshed by that branch. There is no SCD Type 2 history.
+- **There is no whole-build transaction or checkpoint recovery.** An interrupted build can leave partial state; this repository does not establish atomic recovery or distributed exactly-once processing.
 
-### Step 6 — Batch Updates (`06_batch_updates_priority_mart.sql`)
+These distinctions make the project useful for discussing rebuilds, key-based updates and operational trade-offs without implying that every statement can be retried independently.
 
-MERGE-based upsert pattern. New roles insert. Existing roles update. **No full rebuilds.**
+## Recorded outputs and validation
 
-```sql
-MERGE INTO priority_mart.priority_jobs_snapshot AS tgt
-USING src_priority_jobs AS src
-ON tgt.job_id = src.job_id
-WHEN MATCHED THEN
-    UPDATE SET priority_level = src.priority_level, ...
-WHEN NOT MATCHED THEN
-    INSERT (job_id, title, priority_level, ...) VALUES (...);
-```
+The original documentation reports the following warehouse counts:
 
-Enterprise-grade SCD (Slowly Changing Dimension) thinking applied to a job market platform.
+| Table | Recorded rows |
+|---|---:|
+| `company_dim` | 215,940 |
+| `skills_dim` | 262 |
+| `job_postings_fact` | 1,615,930 |
+| `skills_job_dim` | 7,193,426 |
+| **Sum across the four tables** | **9,025,558** |
 
----
+The sum includes related records; it is not 9 million unique postings. It corrects the arithmetic in the earlier README. The documented historical coverage is 2023 Q1 through 2025 Q2; the current contents of the public URLs must be checked when rebuilding.
 
-## ✅ Data Validation — Nothing Runs Silently
+Primary and foreign keys enforce the declared constraints. The scripts also print row counts, table listings and sample records for inspection. Those outputs are diagnostic checks, not automated assertions against fixed expected counts. Duplicate-key rejection is not automatic source deduplication.
 
-Every script emits validation output. Progress bars. Row counts. Explicit confirmation at every stage.
+[Recorded build screenshots](Images/Project_2_screenshots) accompany the SQL. This documentation refresh reviewed the source; it did not rerun the remote dataset or introduce a test suite.
 
-```
-100% ▕████████████████████████████████████▏ (00:00:04.78 elapsed)
+## Query the published MotherDuck share
 
-┌───────────────────┬──────────────┐
-│ Job Postings Fact │      1615930 │
-│ Skills Job Dim    │      7193426 │
-└───────────────────┴──────────────┘
-```
-
-If the numbers don't match, you know immediately — not three steps later.
-
----
-
-## 📁 Project Structure
-
-```
-SQL_Data_Engineering_Projects/
-│
-├── 2_Pipeline_ETL/
-│   ├── build_dw_marts.sql                    # ← Run this. Builds everything.
-│   ├── 01_create_tables_dw.sql               # Star schema DDL
-│   ├── 02_load_schema_dw.sql                 # Data pipeline from GCS
-│   ├── 03_create_flat_mart.sql               # Flat analytical mart
-│   ├── 04_create_skills_mart.sql             # Skills demand mart w/ time series
-│   ├── 05_create_priority_mart.sql           # Priority roles snapshot mart
-│   └── 06_batch_updates_priority_mart.sql    # MERGE batch upserts
-│
-├── 1_EDA/
-│   └── [Exploratory findings built on this warehouse]
-│
-└── Images/
-    ├── project Scope.jpg                     # Full pipeline architecture
-    └── Data-Warehouse_1.jpg                  # Star schema diagram
-```
-
----
-
-
-### This warehouse powers three analytical findings:
-
-- **Top demanded skills** — What the market is actually hiring for
--  **Highest paying skills** — Where compensation concentrates
--  **Optimal skills** — The salary × demand intersection that no spreadsheet will show you
-
-→ **[Explore the EDA & Findings](./1_EDA)**
----
-
-# Free Tier Quickstart — Query Live Data in 2 Minutes
-
-No installs. No infrastructure. No credit card.
-
-**Step 1 — Get a free MotherDuck account**
-
-→ Go to [motherduck.com](https://motherduck.com) and sign up for free (takes 30 seconds)
-
-**Step 2 — Open the MotherDuck SQL editor and run this single line**
+The original project published this share identifier. Access requires a MotherDuck account and an available share; its current availability has not been revalidated.
 
 ```sql
 ATTACH 'md:_share/dw_marts/05413662-8da3-4400-a371-4f2258399608';
 ```
 
-**Step 3 — You're in. Start querying 9 million rows of live job market data.**
+Example query against the attached historical warehouse:
 
 ```sql
--- What are the top 10 most demanded skills in the market right now?
-SELECT
-    sd.skills,
-    COUNT(*) AS demand_count
-FROM dw_marts.job_postings_fact jpf
-JOIN dw_marts.skills_job_dim sjd ON jpf.job_id = sjd.job_id
-JOIN dw_marts.skills_dim sd ON sjd.skill_id = sd.skill_id
+SELECT sd.skills, COUNT(*) AS posting_skill_count
+FROM dw_marts.job_postings_fact AS jpf
+JOIN dw_marts.skills_job_dim AS sjd ON jpf.job_id = sjd.job_id
+JOIN dw_marts.skills_dim AS sd ON sjd.skill_id = sd.skill_id
+WHERE jpf.job_title_short = 'Data Engineer'
 GROUP BY sd.skills
-ORDER BY demand_count DESC
+ORDER BY posting_skill_count DESC, sd.skills
 LIMIT 10;
 ```
 
-> **That's it.** You're connected to a production-grade star schema data warehouse with 9M+ rows — live, shared, and free to explore.
+## Design choices worth discussing
 
----
+- **DuckDB and SQL:** an inspectable local analytical workflow without a distributed cluster. This is batch processing, not proof of Spark or streaming operations at scale.
+- **Explicit grain and constraints:** distinct company, skill, job and association records, with uniqueness enforced at the intended keys.
+- **Separate analytical marts:** flat exploration, monthly measures and a role snapshot support different consumers.
+- **Median salary:** reduces sensitivity to extreme values, but still reflects reporting coverage, geography and role mix.
+- **Logarithmic demand weighting:** a transparent ranking heuristic, not a forecast or guarantee of employment outcomes.
+- **Visible limitations:** row counts do not prove data correctness; a sentinel alone does not remap missing skill links; current loading omits `salary_rate` although the warehouse DDL includes it. The flat-mart SELECT also repeats several job fields, which affects its output schema.
 
-## 📜 License
+## Related portfolio evidence
 
-MIT — Use it, fork it, build on it. Attribution appreciated.
+- [Databricks AI-Ready Lakehouse](https://github.com/TAM-DS/databricks-ai-ready-lakehouse): the separate PySpark / Delta Lake project.
+- [FirstSync](https://github.com/TAM-DS/firstsync): reviewed Salesforce onboarding, mapping proposals and dry-run previews.
+- [RAG Knowledge & Voice Intelligence](https://github.com/TAM-DS/agentic-rag-voice-intelligence-platform): a managed-service integration case using n8n, Supabase / PostgreSQL / pgvector, OpenAI and voice interaction. Its repository documents the architecture rather than a custom SQL pipeline codebase.
 
----
+## License and author
 
-<p align="center">
-  Built by <strong>Tracy Anne Griffin Manning</strong> &nbsp;|&nbsp; Principal Architect &nbsp;|&nbsp;
-  <a href="https://github.com/TAM-DS">Apex AI|ML Engineering</a>
-</p>
-
-<p align="center">
-  <em>"Architecture isn't what you build. It's what you never have to rebuild."</em>
-</p>
+[MIT](LICENSE). Built by **Tracy Anne Griffin Manning** · [GitHub](https://github.com/TAM-DS) · [Portfolio](https://tam-ds.github.io/)
