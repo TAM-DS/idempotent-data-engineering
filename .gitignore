@@ -33,3 +33,8 @@ _pycache_/
 
 # Tracy's Files 
 .cursorrules
+
+# Local DuckDB spills and optional test environment
+*.duckdb.tmp/
+.venv/
+__pycache__/

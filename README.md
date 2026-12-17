@@ -1,36 +1,48 @@
 # Idempotent Data Engineering with SQL and DuckDB
 
-**Dimensional modeling · SQL transformations · Analytical marts · MERGE-based snapshot updates**
+[![DuckDB replay checks](https://github.com/TAM-DS/idempotent-data-engineering/actions/workflows/replay.yml/badge.svg)](https://github.com/TAM-DS/idempotent-data-engineering/actions/workflows/replay.yml)
 
-A SQL-only warehouse and analytics project that turns job-posting CSVs into queryable data products for skills demand, salary analysis and role prioritization. DuckDB runs the transformations locally; a published MotherDuck share offers an additional route to explore the recorded dataset.
+**If a batch finishes but the scheduler misses the acknowledgement, can we run it again?**
 
-The engineering story is in the SQL: define the grain, enforce relationships, organize dependent transformations, and distinguish a full rebuild from a targeted snapshot update.
+I tested that question on a warehouse of **1,615,930 job postings**. Two retries of the priority refresh
+produced **zero differences across 906,525 rows**, including every `updated_at` value. A complete rebuild
+from the same four CSV files also preserved the priority snapshot.
 
-[Inspect the build sequence](2_Pipeline_ETL/build_dw_marts.sql) · [Explore the analysis](1_EDA/README.md) · [View recorded screenshots](Images/Project_2_screenshots)
+[See the full run](docs/validation.md) · [Inspect the MERGE](2_Pipeline_ETL/06_batch_updates_priority_mart.sql) · [Run the offline checks](#run-the-checks-offline) · [Explore the analysis](1_EDA/README.md)
 
-## Start with the business question
+This SQL pipeline turns job-posting CSVs into three DuckDB data products. Analysts can explore each job and its skills,
+track demand by month and role, or work from a current list of priority jobs. The inputs cover January 2023 through
+June 2025. They describe historical postings.
 
-An analyst needs to compare skills, compensation and demand without rebuilding joins for every question. This project separates a reusable warehouse from three purpose-built marts, giving consumers a flat job view, monthly skills measures and a prioritized role snapshot.
+## Build for the 1%
 
-**Recorded dataset:** 1,615,930 job postings and 7,193,426 job-to-skill relationships, plus company and skill dimensions. These are historical observations, not a live feed or a current salary benchmark.
+| What can go wrong | How the pipeline responds |
+| --- | --- |
+| The same role arrives twice | The role update reuses ID 4. A conflicting ID or name stops the refresh. |
+| A salary disappears or a company changes its name | The merge compares every business field with `IS DISTINCT FROM`. A real change updates the row and its timestamp. |
+| A job disappears or stops qualifying | The snapshot removes it after comparison with the complete warehouse. |
+| A posting has no linked skills | The flat mart keeps the job with an empty list. The source uses skill ID 0 for SQL. |
+| A duplicate link or orphan reaches the final CSV import | A key constraint fails and the transaction rolls back. The previous warehouse and marts remain available. |
 
-## Engineering evidence
+## Run the checks offline
 
-| Capability | Implementation to inspect | Why it matters |
-|---|---|---|
-| Relational modeling | [Warehouse DDL](2_Pipeline_ETL/01_create_tables_dw.sql): fact, dimensions, bridge, primary and foreign keys | Makes entity relationships and uniqueness explicit |
-| SQL ingestion | [CSV loading](2_Pipeline_ETL/02_load_schema_dw.sql): direct HTTPS reads and typed target tables | Keeps the loading logic visible and reproducible from source |
-| Consumer-facing data product | [Flat mart](2_Pipeline_ETL/03_create_flat_mart.sql): joins with `ARRAY_AGG` / `STRUCT_PACK` | Groups skills alongside job attributes for downstream exploration |
-| Time-based metrics | [Skills mart](2_Pipeline_ETL/04_create_skills_mart.sql): month dimension and conditional aggregation | Defines skill demand by month and job role |
-| Snapshot maintenance | [Priority mart](2_Pipeline_ETL/05_create_priority_mart.sql) and [batch update](2_Pipeline_ETL/06_batch_updates_priority_mart.sql) | Shows inserts, conditional priority updates and removal of jobs absent from the source |
-| Analytical SQL | [EDA queries and interpretation](1_EDA/README.md): medians, grouped demand and logarithmic scoring | Connects query design to a business question and explains the denominator |
+With the DuckDB CLI on your path and Bash available, run this from the repository root.
+
+```bash
+bash tests/run.sh
+```
+
+The [suite](tests/replay.sql) uses five fictional jobs, four local CSVs and a disposable database.
+It exercises the same SQL files as the full pipeline. [GitHub Actions](.github/workflows/replay.yml)
+runs the checks on DuckDB CLI 1.4.4 and 2.0.1. For the same executable used by the second job,
+install `duckdb-cli==2.0.1` via pip in a Python 3.12 environment. The transformations and assertions run in SQL.
 
 ## Data model and grain
 
 | Table | One row represents | Key |
 |---|---|---|
 | `company_dim` | A company | `company_id` |
-| `skills_dim` | A skill, including an inserted `Unknown` sentinel | `skill_id` |
+| `skills_dim` | A skill from the source file | `skill_id` |
 | `job_postings_fact` | A job posting | `job_id`; company foreign key |
 | `skills_job_dim` | A job-to-skill association | Composite `(skill_id, job_id)`; both foreign keys |
 | `skills_mart.fact_skill_demand_monthly` | A skill, month and job-title combination | Composite `(skill_id, month_start_date, job_title_short)` |
@@ -42,60 +54,67 @@ Skills are many-to-many with jobs, so skill counts should not be summed and pres
 
 [Inspect the warehouse diagram](Images/Data-Warehouse%201.jpg).
 
-## Run the existing pipeline
+## Build the warehouse
 
-Prerequisites: a DuckDB CLI supporting `MERGE INTO` (introduced in [DuckDB 1.4.0](https://duckdb.org/2025/09/16/announcing-duckdb-140)), network access to the public CSV sources, and space for the local database. The former `0.10+` label did not cover the MERGE requirement.
-
-From a terminal:
+Use a dedicated project database. The build replaces the four base tables, the flat job table and the skills mart.
+It retains the priority snapshot so unchanged jobs keep their timestamps. Run the following commands in order.
 
 ```bash
 git clone https://github.com/TAM-DS/idempotent-data-engineering.git
 cd idempotent-data-engineering/2_Pipeline_ETL
 duckdb dw_marts.duckdb -bail -c ".read build_dw_marts.sql"
+duckdb dw_marts.duckdb -bail -c ".read verify_replay.sql"
 ```
 
-Run from `2_Pipeline_ETL`: the master script resolves its `.read` paths relative to the working directory. Use a dedicated project database; the build drops and recreates its warehouse tables and mart schemas. `-bail` stops the CLI on an error but does not make the entire build one transaction.
+The default load reads public CSVs over HTTPS and requires DuckDB’s HTTP support, network access and disk space for
+the warehouse and temporary files. To use an existing local snapshot, substitute the build command below.
+The directory should contain the same four CSV filenames listed in [the run record](docs/validation.md).
 
-| Order | Script | Result |
-|---|---|---|
-| 1 | `01_create_tables_dw.sql` | Recreate constrained warehouse tables |
-| 2 | `02_load_schema_dw.sql` | Load four CSV sources and insert the skill sentinel |
-| 3 | `03_create_flat_mart.sql` | Recreate the denormalized job mart |
-| 4 | `04_create_skills_mart.sql` | Recreate skill and month dimensions and monthly demand facts |
-| 5 | `05_create_priority_mart.sql` | Initialize role priorities and the job snapshot |
-| 6 | `06_batch_updates_priority_mart.sql` | Change role priorities and merge the resulting source into the snapshot |
+```bash
+duckdb dw_marts.duckdb -bail \
+  -c "SET VARIABLE source_dir = '/absolute/path/to/csv-directory';" \
+  -c ".read build_dw_marts.sql"
+```
 
-## What idempotency means here
+### Refresh only the priority snapshot
 
-The full master script uses **rebuild semantics**: it recreates the base tables and marts before loading and applying the priority update. This avoids appending another copy of the same input during a successful complete rerun.
+After a complete warehouse update, run these commands from `2_Pipeline_ETL`.
 
-The boundary matters:
+```bash
+duckdb dw_marts.duckdb -bail -c ".read refresh_priority.sql"
+duckdb dw_marts.duckdb -bail -c ".read verify_replay.sql"
+```
 
-- **Stable input is required.** The public CSV URLs are not pinned by content hash. Changed source files can change the result.
-- **The full build is not byte-identical.** `updated_at` is assigned from `CURRENT_TIMESTAMP`, and nested skills are aggregated without an explicit ordering clause.
-- **Individual stages are not independently replay-safe.** Re-running the load alone can violate primary keys. Re-running step 6 alone attempts to insert the same Data Scientist role again and can fail before MERGE.
-- **The snapshot is not a complete change-data-capture implementation.** Existing matched jobs update only their priority and timestamp when the priority differs; other changed job attributes are not refreshed by that branch. There is no SCD Type 2 history.
-- **There is no whole-build transaction or checkpoint recovery.** An interrupted build can leave partial state; this repository does not establish atomic recovery or distributed exactly-once processing.
+[The verifier](2_Pipeline_ETL/verify_replay.sql) compares rows in both directions with `EXCEPT ALL`, including
+timestamps. It checks the role map and the snapshot after each retry and rolls back its own work.
+Run it on a synchronized warehouse. Pending source changes will correctly show up as a difference.
 
-These distinctions make the project useful for discussing rebuilds, key-based updates and operational trade-offs without implying that every statement can be retried independently.
+**The refresh expects a complete source.** Feeding a partial extract into a merge that deletes unmatched
+jobs would remove valid jobs. Use the full build for replacement CSVs. Only the full build refreshes all three marts.
 
-## Recorded outputs and validation
+## What each stage guarantees
 
-The original documentation reports the following warehouse counts:
+| SQL file | Behavior on a retry |
+| --- | --- |
+| [01 · Warehouse schema](2_Pipeline_ETL/01_create_tables_dw.sql) | Missing tables are created. Existing rows stay in place. |
+| [02 · CSV load](2_Pipeline_ETL/02_load_schema_dw.sql) | `EXCEPT ALL` subtracts previously loaded identical rows. Duplicate inputs and conflicting values for an existing key still hit constraints. This step alone does not remove old records. |
+| [03 · Flat mart](2_Pipeline_ETL/03_create_flat_mart.sql) | The bridge is aggregated by job, with skills ordered by ID. Each job appears once. |
+| [04 · Monthly skills](2_Pipeline_ETL/04_create_skills_mart.sql) | Rebuilds month and skill dimensions and the monthly facts from the current warehouse. |
+| [05 · Priority setup](2_Pipeline_ETL/05_create_priority_mart.sql) | Seeds missing starter roles and initializes an empty snapshot. Existing priorities and timestamps survive. |
+| [06 · Priority merge](2_Pipeline_ETL/06_batch_updates_priority_mart.sql) | Updates the role policy and synchronizes jobs by ID. Unchanged jobs skip the update branch. |
 
-| Table | Recorded rows |
-|---|---:|
-| `company_dim` | 215,940 |
-| `skills_dim` | 262 |
-| `job_postings_fact` | 1,615,930 |
-| `skills_job_dim` | 7,193,426 |
-| **Sum across the four tables** | **9,025,558** |
+Use [the full build](2_Pipeline_ETL/build_dw_marts.sql) or [the priority refresh](2_Pipeline_ETL/refresh_priority.sql)
+for transactional execution. Running a numbered SQL file by itself does not wrap all its statements in a transaction.
+If you use an interactive session and a transaction fails, issue `ROLLBACK` before retrying.
 
-The sum includes related records; it is not 9 million unique postings. It corrects the arithmetic in the earlier README. The documented historical coverage is 2023 Q1 through 2025 Q2; the current contents of the public URLs must be checked when rebuilding.
+## Scope
 
-Primary and foreign keys enforce the declared constraints. The scripts also print row counts, table listings and sample records for inspection. Those outputs are diagnostic checks, not automated assertions against fixed expected counts. Duplicate-key rejection is not automatic source deduplication.
+The guarantee applies to repeated runs on the same database with stable input. Two newly created databases
+can have different initial timestamps. The source URLs can change, so the [recorded run](docs/validation.md)
+includes input hashes. This is a current-state snapshot with a single DuckDB writer. It does not keep change
+history or establish distributed exactly-once delivery.
 
-[Recorded build screenshots](Images/Project_2_screenshots) accompany the SQL. This documentation refresh reviewed the source; it did not rerun the remote dataset or introduce a test suite.
+[Original build screenshots](Images/Project_2_screenshots) · [Role and salary analysis](1_EDA/README.md)
 
 ## Query the published MotherDuck share
 
@@ -120,12 +139,11 @@ LIMIT 10;
 
 ## Design choices worth discussing
 
-- **DuckDB and SQL:** an inspectable local analytical workflow without a distributed cluster. This is batch processing, not proof of Spark or streaming operations at scale.
-- **Explicit grain and constraints:** distinct company, skill, job and association records, with uniqueness enforced at the intended keys.
-- **Separate analytical marts:** flat exploration, monthly measures and a role snapshot support different consumers.
-- **Median salary:** reduces sensitivity to extreme values, but still reflects reporting coverage, geography and role mix.
-- **Logarithmic demand weighting:** a transparent ranking heuristic, not a forecast or guarantee of employment outcomes.
-- **Visible limitations:** row counts do not prove data correctness; a sentinel alone does not remap missing skill links; current loading omits `salary_rate` although the warehouse DDL includes it. The flat-mart SELECT also repeats several job fields, which affects its output schema.
+- **DuckDB and SQL** keep the batch workflow reproducible on a single machine.
+- **Explicit keys** enforce uniqueness for companies, jobs, skills and their links.
+- **Separate marts** give each consumer a defined unit of analysis.
+- **Median salary** reduces sensitivity to extreme values but still reflects reporting coverage, geography and role mix.
+- **Logarithmic demand weighting** provides a transparent ranking heuristic.
 
 ## Related portfolio evidence
 
