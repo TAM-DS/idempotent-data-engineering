@@ -1,0 +1,4 @@
+skill_id,skills,type
+0,sql,programming
+1,python,programming
+2,duckdb,database

@@ -1,0 +1,6 @@
+job_id,company_id,job_title_short,job_title,job_location,job_via,job_schedule_type,job_work_from_home,search_location,job_posted_date,job_no_degree_mention,job_health_insurance,job_country,salary_rate,salary_year_avg,salary_hour_avg
+101,1,Data Engineer,Data Engineer,Austin,Direct,Full-time,true,Texas,2025-01-01 09:00:00,true,true,USA,year,100000,
+102,1,Data Engineer,Data Engineer II,Austin,Direct,Full-time,false,Texas,2025-01-22 08:00:00,false,true,USA,,,
+103,2,Data Scientist,Scientist,Dallas,Direct,Full-time,true,Texas,2025-02-04 11:00:00,false,false,USA,year,120000,
+104,2,Software Engineer,Developer,Dallas,Direct,Contract,false,Texas,2025-02-05 11:00:00,true,false,USA,hour,,65
+105,1,Data Analyst,Analyst,Remote,Direct,Full-time,true,Texas,2025-02-06 11:00:00,false,false,USA,,,

@@ -1,0 +1,28 @@
+name: DuckDB replay checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: DuckDB CLI ${{ matrix.cli }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        cli: ["1.4.4.post2", "2.0.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "duckdb-cli==${{ matrix.cli }}"
+      - name: Run the SQL pipeline against local fixtures and test rollback
+        run: bash tests/run.sh
